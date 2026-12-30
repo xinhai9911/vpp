@@ -612,7 +612,8 @@ tls_app_session_cleanup (session_t * s, session_cleanup_ntf_t ntf)
     }
 
   ctx = tls_ctx_get (s->opaque);
-  if (!(ctx->flags & TLS_CONN_F_NO_APP_SESSION))
+  if (!(ctx->flags & TLS_CONN_F_NO_APP_SESSION) &&
+      ctx->c_s_index != SESSION_INVALID_INDEX)
     session_transport_delete_notify (&ctx->connection);
   tls_ctx_free (ctx);
 }
@@ -709,7 +710,8 @@ tls_connect_ctx_init (tls_ctx_t *ctx, session_endpoint_cfg_t *sep,
   ctx->parent_app_api_context = sep->opaque;
   ctx->ts_app_index = tls_main.app_index;
   ctx->tcp_is_ip4 = sep->is_ip4;
-  ctx->tls_type = sep->transport_proto;
+  ctx->tls_type = (sep->transport_proto == TRANSPORT_PROTO_DTLS) ?
+		    TRANSPORT_PROTO_DTLS : TRANSPORT_PROTO_TLS;
   ctx->ckpair_index = ccfg->ckpair_index;
   ctx->ca_trust_index = ccfg->ca_trust_index;
   ctx->tls_profile_index = ccfg->tls_profile_index;
@@ -893,7 +895,12 @@ tls_start_listen (u32 app_listener_index, transport_endpoint_cfg_t *tep)
   lctx->app_session_handle = listen_session_get_handle (app_listener);
   lctx->tcp_is_ip4 = sep->is_ip4;
   lctx->tls_ctx_engine = engine_type;
-  lctx->tls_type = sep->transport_proto;
+  if (sep->transport_proto != TRANSPORT_PROTO_TLS &&
+      sep->transport_proto != TRANSPORT_PROTO_DTLS)
+    clib_warning ("tls_start_listen: unexpected transport proto %u, "
+		  "normalizing to TLS", sep->transport_proto);
+  lctx->tls_type = (sep->transport_proto == TRANSPORT_PROTO_DTLS) ?
+		     TRANSPORT_PROTO_DTLS : TRANSPORT_PROTO_TLS;
   lctx->ckpair_index = ccfg->ckpair_index;
   lctx->ca_trust_index = ccfg->ca_trust_index;
   lctx->tls_profile_index = ccfg->tls_profile_index;
@@ -949,7 +956,9 @@ tls_stop_listen (u32 lctx_index)
   sep.fib_index = lc->fib_index;
   sep.port = lc->lcl_port;
   sep.is_ip4 = lc->is_ip4;
-  sep.transport_proto = lctx->tls_type;
+  /* Lookup entry was added with the underlying transport proto (TCP/UDP) */
+  sep.transport_proto = (lctx->tls_type == TRANSPORT_PROTO_DTLS) ?
+			  TRANSPORT_PROTO_UDP : TRANSPORT_PROTO_TCP;
   clib_memcpy (&sep.ip, &lc->lcl_ip, sizeof (lc->lcl_ip));
   session_lookup_del_session_endpoint2 (&sep);
 

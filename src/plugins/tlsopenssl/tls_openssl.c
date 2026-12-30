@@ -663,10 +663,10 @@ static inline int
 openssl_ctx_write (tls_ctx_t *ctx, session_t *app_session,
 		   transport_send_params_t *sp)
 {
-  if (ctx->tls_type == TRANSPORT_PROTO_TLS)
-    return openssl_ctx_write_tls (ctx, app_session, sp);
-  else
+  if (ctx->tls_type == TRANSPORT_PROTO_DTLS)
     return openssl_ctx_write_dtls (ctx, app_session, sp);
+  else
+    return openssl_ctx_write_tls (ctx, app_session, sp);
 }
 
 int
@@ -797,10 +797,10 @@ done:
 static inline int
 openssl_ctx_read (tls_ctx_t *ctx, session_t *ts)
 {
-  if (ctx->tls_type == TRANSPORT_PROTO_TLS)
-    return openssl_ctx_read_tls (ctx, ts);
-  else
+  if (ctx->tls_type == TRANSPORT_PROTO_DTLS)
     return openssl_ctx_read_dtls (ctx, ts);
+  else
+    return openssl_ctx_read_tls (ctx, ts);
 }
 
 static void
@@ -1405,15 +1405,15 @@ openssl_ctx_init_client (tls_ctx_t *ctx)
 	}
     }
 
-  if (ctx->tls_type == TRANSPORT_PROTO_TLS)
-    {
-      oc->rbio = BIO_new_tls (ctx->tls_session_handle);
-      oc->wbio = BIO_new_tls (ctx->tls_session_handle);
-    }
-  else
+  if (ctx->tls_type == TRANSPORT_PROTO_DTLS)
     {
       oc->rbio = BIO_new_dtls (ctx->tls_session_handle);
       oc->wbio = BIO_new_dtls (ctx->tls_session_handle);
+    }
+  else
+    {
+      oc->rbio = BIO_new_tls (ctx->tls_session_handle);
+      oc->wbio = BIO_new_tls (ctx->tls_session_handle);
     }
 
   SSL_set_bio (oc->ssl, oc->wbio, oc->rbio);
@@ -1504,8 +1504,8 @@ openssl_start_listen (tls_ctx_t * lctx)
 	}
     }
 
-  method = lctx->tls_type == TRANSPORT_PROTO_TLS ? TLS_server_method () :
-						   DTLS_server_method ();
+  method = lctx->tls_type == TRANSPORT_PROTO_DTLS ? DTLS_server_method () :
+						     TLS_server_method ();
   ssl_ctx = SSL_CTX_new (method);
   if (!ssl_ctx)
     {
@@ -1806,15 +1806,15 @@ openssl_ctx_init_server (tls_ctx_t * ctx)
       return -1;
     }
 
-  if (ctx->tls_type == TRANSPORT_PROTO_TLS)
-    {
-      oc->rbio = BIO_new_tls (ctx->tls_session_handle);
-      oc->wbio = BIO_new_tls (ctx->tls_session_handle);
-    }
-  else
+  if (ctx->tls_type == TRANSPORT_PROTO_DTLS)
     {
       oc->rbio = BIO_new_dtls (ctx->tls_session_handle);
       oc->wbio = BIO_new_dtls (ctx->tls_session_handle);
+    }
+  else
+    {
+      oc->rbio = BIO_new_tls (ctx->tls_session_handle);
+      oc->wbio = BIO_new_tls (ctx->tls_session_handle);
     }
 
   SSL_set_bio (oc->ssl, oc->wbio, oc->rbio);

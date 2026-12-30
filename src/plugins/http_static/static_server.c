@@ -1352,7 +1352,7 @@ no_input:
     {
       /* Maintain legacy default uri behavior */
       if (!uri)
-	uri = "tcp://0.0.0.0:80";
+	uri = (char *) format (0, "%s", "tcp://0.0.0.0:80");
       if (l->cache_size < (128 << 10))
 	{
 	  error = clib_error_return (0, "cache-size must be at least 128kb");
